@@ -51,6 +51,7 @@ import ConfirmDialog from '../components/ConfirmDialog.vue';
 
 const BASE = '/trailers';
 const allJuegos = ref([]);
+const allCategorias = ref([]);
 
 const columns = [
   { key: 'titulo',         label: 'Título' },
@@ -63,7 +64,8 @@ const columns = [
 
 const fields = computed(() => [
   { key: 'titulo',           label: 'Título',            type: 'text',   required: true },
-  { key: 'tipo',             label: 'Tipo',              type: 'text' },
+  { key: 'tipo', label: 'Tipo/Categoría', type: 'combobox',
+    options: allCategorias.value.map(c => ({ value: c.nombre, label: c.nombre })) },
   { key: 'idJuego',          label: 'Juego',             type: 'combobox', required: true,
     options: allJuegos.value.map(j => ({ value: j.idJuego, label: j.titulo })) },
   { key: 'urlVideo',         label: 'Video',             type: 'file',   folder: 'trailers/videos', accept: 'video/*' },
@@ -87,7 +89,11 @@ async function loadJuegos() {
   try { const r = await api.get('/juegos'); allJuegos.value = r.data ?? r; }
   catch {}
 }
-onMounted(() => { load(); loadJuegos(); });
+async function loadCategorias() {
+  try { const r = await api.get('/catalogs/categorias-trailer'); allCategorias.value = r.data ?? r; }
+  catch {}
+}
+onMounted(() => { load(); loadJuegos(); loadCategorias(); });
 
 function openCreate() { editing.value = null; form.value = {}; formError.value = ''; showModal.value = true; }
 function openEdit(row) { editing.value = row; form.value = { ...row }; formError.value = ''; showModal.value = true; }
