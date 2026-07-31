@@ -130,14 +130,15 @@ const fields = [
   { key: 'estado',           label: 'Estado',            type: 'select', options: ['anunciado', 'publicado'] },
   { key: 'destacado',        label: 'Destacado',         type: 'boolean' },
 ];
-const trailerFields = [
+const trailerFields = computed(() => [
   { key: 'titulo',           label: 'Título',            type: 'text',   required: true },
-  { key: 'tipo',             label: 'Tipo',              type: 'text' },
-  { key: 'urlVideo',         label: 'Video',             type: 'file',   folder: 'trailers/videos', accept: 'video/*' },
-  { key: 'urlPoster',        label: 'Poster',            type: 'file',   folder: 'trailers/posters', accept: 'image/*' },
+  { key: 'tipo',             label: 'Tipo',              type: 'combobox',
+    options: allCategorias.value.map(c => ({ value: c.nombre, label: c.nombre })) },
+  { key: 'urlVideo',         label: 'Video',             type: 'file',   folder: 'trailers/videos',  accept: 'video/*',  required: true },
+  { key: 'urlPoster',        label: 'Poster',            type: 'file',   folder: 'trailers/posters', accept: 'image/*', required: true },
   { key: 'orden',            label: 'Orden',             type: 'number' },
   { key: 'duracionSegundos', label: 'Duración (seg)',    type: 'number' },
-];
+]);
 
 const rows = ref([]); const loading = ref(false); const error = ref('');
 const showModal = ref(false); const showWizard = ref(false);
@@ -146,7 +147,7 @@ const saving = ref(false); const formError = ref(''); const deleting = ref(null)
 
 const selectedGame = ref(null);
 const gameGeneros = ref([]); const gamePlataformas = ref([]); const gameTrailers = ref([]);
-const allGeneros = ref([]); const allPlataformas = ref([]);
+const allGeneros = ref([]); const allPlataformas = ref([]); const allCategorias = ref([]);
 const relError = ref(''); const relSaving = ref(false);
 const selGeneroId = ref(''); const selPlataformaId = ref('');
 
@@ -170,9 +171,14 @@ async function load() {
 }
 async function loadCatalogs() {
   try {
-    const [rg, rp] = await Promise.all([api.get('/catalogs/generos'), api.get('/catalogs/plataformas')]);
+    const [rg, rp, rc] = await Promise.all([
+      api.get('/catalogs/generos'),
+      api.get('/catalogs/plataformas'),
+      api.get('/catalogs/categorias-trailer'),
+    ]);
     allGeneros.value = rg.data ?? rg;
     allPlataformas.value = rp.data ?? rp;
+    allCategorias.value = rc.data ?? rc;
   } catch {}
 }
 onMounted(() => { load(); loadCatalogs(); });
@@ -204,13 +210,12 @@ async function openRelaciones(game) {
 async function refreshRelaciones() {
   try {
     const id = selectedGame.value.idJuego;
-    const [rg, rp, rt] = await Promise.all([
-      api.get(`${BASE}/${id}/generos`),
-      api.get(`${BASE}/${id}/plataformas`),
+    const [game, rt] = await Promise.all([
+      api.get(`${BASE}/${id}`),
       api.get(`/trailers?idJuego=${id}`),
     ]);
-    gameGeneros.value = rg.data ?? rg;
-    gamePlataformas.value = rp.data ?? rp;
+    gameGeneros.value = game.generos.map(g => g.genero);
+    gamePlataformas.value = game.plataformas.map(p => p.plataforma);
     gameTrailers.value = rt.data ?? rt;
   } catch (e) { relError.value = e.message; }
 }
@@ -219,7 +224,7 @@ async function addGenero() {
   if (!selGeneroId.value) return;
   relSaving.value = true; relError.value = '';
   try {
-    await api.post(`${BASE}/${selectedGame.value.idJuego}/generos`, { idGenero: selGeneroId.value });
+    await api.post(`${BASE}/generos/${selectedGame.value.idJuego}`, { idGenero: selGeneroId.value });
     selGeneroId.value = ''; await refreshRelaciones();
   } catch (e) { relError.value = e.message; }
   finally { relSaving.value = false; }
@@ -227,7 +232,7 @@ async function addGenero() {
 async function removeGenero(idGenero) {
   relError.value = '';
   try {
-    await api.delete(`${BASE}/${selectedGame.value.idJuego}/generos`, { idGenero });
+    await api.delete(`${BASE}/generos/${selectedGame.value.idJuego}`, { idGenero });
     await refreshRelaciones();
   } catch (e) { relError.value = e.message; }
 }
@@ -243,7 +248,7 @@ async function addPlataforma() {
 async function removePlataforma(idPlataforma) {
   relError.value = '';
   try {
-    await api.delete(`${BASE}/${selectedGame.value.idJuego}/plataformas`, { idPlataforma });
+    await api.delete(`${BASE}/plataformas/${selectedGame.value.idJuego}`, { idPlataforma });
     await refreshRelaciones();
   } catch (e) { relError.value = e.message; }
 }

@@ -26,7 +26,10 @@ async function request(method, path, body) {
     } catch {}
     throw new Error(msg);
   }
-  return res.status === 204 ? null : res.json();
+  const response = await res.json().catch(() => null);
+  console.log('request', method, path, body, '=>', res.status);
+  console.log('request response', response);
+  return res.status === 204 ? null : response
 }
 
 async function uploadToR2(presignedUrl, file) {

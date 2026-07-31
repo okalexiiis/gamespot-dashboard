@@ -29,14 +29,20 @@ const columns = [
   { key: 'fechaPublicacion', label: 'Publicación' },
 ];
 const fields = [
-  { key: 'titulo',          label: 'Título',             type: 'text',     required: true },
-  { key: 'slug',            label: 'Slug',               type: 'text',     required: true },
-  { key: 'resumen',         label: 'Resumen',            type: 'textarea' },
-  { key: 'contenido',       label: 'Contenido',          type: 'textarea', required: true },
-  { key: 'imagenPortada',   label: 'Imagen portada URL', type: 'text' },
-  { key: 'fechaPublicacion', label: 'Fecha publicación', type: 'date' },
-  { key: 'destacada',       label: 'Destacada',          type: 'boolean' },
+  { key: 'titulo',        label: 'Título',         type: 'text',     required: true },
+  { key: 'resumen',       label: 'Resumen',        type: 'textarea' },
+  { key: 'contenido',     label: 'Contenido',      type: 'textarea', required: true },
+  { key: 'imagenPortada', label: 'Imagen portada', type: 'file', folder: 'noticias', accept: 'image/*' },
+  { key: 'destacada',     label: 'Destacada',      type: 'boolean' },
 ];
+
+function generateSlug(titulo) {
+  return titulo
+    .toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
 
 const rows = ref([]); const loading = ref(false); const error = ref('');
 const showModal = ref(false); const editing = ref(null); const form = ref({});
@@ -57,6 +63,10 @@ function askDelete(row) { deleting.value = row; }
 async function handleSave(model) {
   saving.value = true; formError.value = '';
   try {
+    if (!editing.value) {
+      model.slug = generateSlug(model.titulo);
+      model.fechaPublicacion = new Date().toISOString().split('T')[0];
+    }
     if (editing.value) await api.put(`${BASE}/${editing.value.idNoticia}`, model);
     else await api.post(BASE, model);
     showModal.value = false; await load();

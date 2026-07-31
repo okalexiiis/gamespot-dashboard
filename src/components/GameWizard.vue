@@ -68,14 +68,14 @@
         <h2 class="wizard-section-title">Imágenes</h2>
         <div class="form-grid">
           <div class="field">
-            <label>Imagen portada</label>
+            <label>Imagen portada <span style="color:var(--danger)">*</span></label>
             <input type="file" accept="image/*" @change="e => onImagePick('imagenPortada', e)" />
             <div v-if="imagePreview.imagenPortada || imageUrls.imagenPortada" class="img-preview">
               <img :src="imagePreview.imagenPortada || imageUrls.imagenPortada" alt="portada" />
             </div>
           </div>
           <div class="field">
-            <label>Banner</label>
+            <label>Banner <span style="color:var(--danger)">*</span></label>
             <input type="file" accept="image/*" @change="e => onImagePick('bannerUrl', e)" />
             <div v-if="imagePreview.bannerUrl || imageUrls.bannerUrl" class="img-preview">
               <img :src="imagePreview.bannerUrl || imageUrls.bannerUrl" alt="banner" />
@@ -124,17 +124,20 @@
               </div>
               <div class="field">
                 <label>Tipo</label>
-                <input v-model="t.tipo" type="text" placeholder="ej. Cinematográfico" />
+                <select v-model="t.tipo">
+                  <option value="">— Seleccionar —</option>
+                  <option v-for="c in allCategorias" :key="c.nombre" :value="c.nombre">{{ c.nombre }}</option>
+                </select>
               </div>
             </div>
             <div class="wizard-row">
               <div class="field">
-                <label>Video</label>
+                <label>Video <span style="color:var(--danger)">*</span></label>
                 <input type="file" accept="video/*" @change="e => onTrailerFile(idx, 'videoFile', e)" />
                 <span v-if="t.videoUrl" class="file-current">✓ Subido</span>
               </div>
               <div class="field">
-                <label>Poster</label>
+                <label>Poster <span style="color:var(--danger)">*</span></label>
                 <input type="file" accept="image/*" @change="e => onTrailerFile(idx, 'posterFile', e)" />
                 <div v-if="t.posterPreview || t.posterUrl" class="img-preview img-preview-sm">
                   <img :src="t.posterPreview || t.posterUrl" alt="poster" />
@@ -193,7 +196,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { api } from '../services/api.js';
 
 const props = defineProps({
@@ -226,6 +229,13 @@ const selectedPlataformas = ref([]);
 
 // Step 4
 const trailers = ref([]);
+const allCategorias = ref([]);
+
+async function loadCategorias() {
+  try { const r = await api.get('/catalogs/categorias-trailer'); allCategorias.value = r.data ?? r; }
+  catch {}
+}
+onMounted(() => { loadCategorias(); });
 
 // Computed labels for summary
 const generoNames    = computed(() =>
@@ -294,14 +304,25 @@ async function nextStep() {
     }
   }
   if (step.value === 2) {
+    if (!imageFiles.value.imagenPortada && !imageUrls.value.imagenPortada) {
+      error.value = 'La imagen de portada es obligatoria.';
+      return;
+    }
+    if (!imageFiles.value.bannerUrl && !imageUrls.value.bannerUrl) {
+      error.value = 'El banner es obligatorio.';
+      return;
+    }
     uploading.value = true;
     try { await uploadImages(); }
     catch (e) { error.value = `Error al subir imagen: ${e.message}`; uploading.value = false; return; }
     uploading.value = false;
   }
   if (step.value === 4) {
-    const missing = trailers.value.find(t => !t.titulo.trim());
-    if (missing) { error.value = 'Todos los trailers deben tener título.'; return; }
+    for (const t of trailers.value) {
+      if (!t.titulo.trim()) { error.value = 'Todos los trailers deben tener título.'; return; }
+      if (!t.videoFile && !t.videoUrl) { error.value = `El trailer "${t.titulo}" necesita un video.`; return; }
+      if (!t.posterFile && !t.posterUrl) { error.value = `El trailer "${t.titulo}" necesita un poster.`; return; }
+    }
     uploading.value = true;
     try { await uploadTrailerFiles(); }
     catch (e) { error.value = `Error al subir trailer: ${e.message}`; uploading.value = false; return; }

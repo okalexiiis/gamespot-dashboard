@@ -68,8 +68,8 @@ const fields = computed(() => [
     options: allCategorias.value.map(c => ({ value: c.nombre, label: c.nombre })) },
   { key: 'idJuego',          label: 'Juego',             type: 'combobox', required: true,
     options: allJuegos.value.map(j => ({ value: j.idJuego, label: j.titulo })) },
-  { key: 'urlVideo',         label: 'Video',             type: 'file',   folder: 'trailers/videos', accept: 'video/*' },
-  { key: 'urlPoster',        label: 'Poster',            type: 'file',   folder: 'trailers/posters', accept: 'image/*' },
+  { key: 'urlVideo',         label: 'Video',             type: 'file',   folder: 'trailers/videos',  accept: 'video/*',  required: !editing.value },
+  { key: 'urlPoster',        label: 'Poster',            type: 'file',   folder: 'trailers/posters', accept: 'image/*', required: !editing.value },
   { key: 'orden',            label: 'Orden',             type: 'number' },
   { key: 'duracionSegundos', label: 'Duración (seg)',    type: 'number' },
 ]);

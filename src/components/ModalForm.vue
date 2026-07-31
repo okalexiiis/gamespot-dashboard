@@ -62,16 +62,28 @@
 
           <!-- File upload -->
           <div v-else-if="f.type === 'file'" class="field">
-            <label :for="f.key">{{ f.label }}</label>
+            <label :for="f.key">{{ f.label }}<span v-if="f.required" style="color:var(--danger)"> *</span></label>
             <input
               :id="f.key"
               type="file"
               :accept="f.accept || '*'"
               @change="onFileChange(f.key, $event)"
             />
-            <span v-if="local[f.key] && !fileMap[f.key]" class="file-current">
-              Actual: <a :href="local[f.key]" target="_blank" rel="noreferrer">ver archivo</a>
-            </span>
+            <!-- New file picked: blob preview -->
+            <div v-if="objectUrls[f.key]" class="file-preview">
+              <video v-if="isVideoFile(fileMap[f.key])" :src="objectUrls[f.key]" controls
+                style="max-height:120px; border-radius:6px; margin-top:6px;" />
+              <img v-else :src="objectUrls[f.key]" alt="preview"
+                style="height:80px; border-radius:6px; object-fit:cover; margin-top:6px;" />
+            </div>
+            <!-- Existing DB value, no new file: DB preview -->
+            <div v-else-if="local[f.key] && !fileMap[f.key]" class="file-current">
+              <video v-if="isVideoUrl(local[f.key])" :src="local[f.key]" controls
+                style="max-height:120px; border-radius:6px; margin-top:6px;" />
+              <img v-else-if="isImageUrl(local[f.key])" :src="local[f.key]" alt="preview"
+                style="height:80px; border-radius:6px; object-fit:cover; margin-top:6px;" />
+              <span v-else>Actual: <a :href="local[f.key]" target="_blank" rel="noreferrer">ver archivo</a></span>
+            </div>
           </div>
 
           <!-- Default: text / number / date -->
@@ -102,7 +114,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, onUnmounted } from 'vue';
 import { api } from '../services/api.js';
 
 const props = defineProps({
@@ -116,20 +128,33 @@ const emit = defineEmits(['save', 'close']);
 
 const local       = ref({});
 const fileMap     = ref({});
+const objectUrls  = ref({});
 const uploading   = ref(false);
 const uploadError = ref('');
+
+const IMAGE_EXTS = /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i;
+const VIDEO_EXTS = /\.(mp4|webm|mov)(\?.*)?$/i;
+function isImageUrl(url)  { return IMAGE_EXTS.test(url); }
+function isVideoUrl(url)  { return VIDEO_EXTS.test(url); }
+function isVideoFile(file){ return file && VIDEO_EXTS.test(file.name); }
 
 // Combobox state
 const searchQ      = ref({});
 const dropdownOpen = ref({});
 
 watch(() => props.model, (m) => {
+  for (const url of Object.values(objectUrls.value)) URL.revokeObjectURL(url);
+  objectUrls.value = {};
   local.value = { ...m };
   fileMap.value = {};
   uploadError.value = '';
   searchQ.value = {};
   dropdownOpen.value = {};
 }, { immediate: true });
+
+onUnmounted(() => {
+  for (const url of Object.values(objectUrls.value)) URL.revokeObjectURL(url);
+});
 
 // Combobox helpers
 function comboLabel(f) {
@@ -169,10 +194,20 @@ const vClickOutside = {
 
 function onFileChange(key, e) {
   const file = e.target.files?.[0];
-  if (file) fileMap.value[key] = file;
+  if (file) {
+    fileMap.value[key] = file;
+    if (objectUrls.value[key]) URL.revokeObjectURL(objectUrls.value[key]);
+    objectUrls.value[key] = URL.createObjectURL(file);
+  }
 }
 
 async function submit() {
+  for (const f of props.fields.filter(f => f.type === 'file' && f.required)) {
+    if (!local.value[f.key] && !fileMap.value[f.key]) {
+      uploadError.value = `El campo "${f.label}" es obligatorio.`;
+      return;
+    }
+  }
   uploading.value = true;
   try {
     const data = { ...local.value };
@@ -197,6 +232,9 @@ async function submit() {
 .file-current {
   font-size: 12px;
   color: var(--muted);
+  margin-top: 4px;
+}
+.file-preview {
   margin-top: 4px;
 }
 .combobox-wrap { position: relative; }
