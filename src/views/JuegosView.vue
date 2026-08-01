@@ -240,7 +240,7 @@ async function addPlataforma() {
   if (!selPlataformaId.value) return;
   relSaving.value = true; relError.value = '';
   try {
-    await api.post(`${BASE}/${selectedGame.value.idJuego}/plataformas`, { idPlataforma: selPlataformaId.value });
+    await api.post(`${BASE}/plataformas/${selectedGame.value.idJuego}`, { idPlataforma: selPlataformaId.value });
     selPlataformaId.value = ''; await refreshRelaciones();
   } catch (e) { relError.value = e.message; }
   finally { relSaving.value = false; }

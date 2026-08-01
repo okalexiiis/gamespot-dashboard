@@ -54,10 +54,16 @@
               <input v-model="basicForm.editor" type="text" />
             </div>
           </div>
-          <div class="field">
-            <div class="field-row">
-              <input type="checkbox" id="destacado" v-model="basicForm.destacado" />
-              <label for="destacado">Juego destacado</label>
+          <div class="wizard-row">
+            <div class="field">
+              <label>Edad mínima (0 = sin restricción)</label>
+              <input v-model.number="basicForm.edadMinima" type="number" min="0" max="18" step="1" />
+            </div>
+            <div class="field">
+              <div class="field-row" style="margin-top:28px">
+                <input type="checkbox" id="destacado" v-model="basicForm.destacado" />
+                <label for="destacado">Juego destacado</label>
+              </div>
             </div>
           </div>
         </div>
@@ -215,7 +221,7 @@ const error     = ref('');
 // Step 1
 const basicForm = ref({
   titulo: '', slug: '', descripcion: '', fechaLanzamiento: '',
-  desarrollador: '', editor: '', estado: 'anunciado', destacado: false,
+  desarrollador: '', editor: '', estado: 'anunciado', destacado: false, edadMinima: 0,
 });
 
 // Step 2
@@ -346,8 +352,8 @@ async function createGame() {
     const juego = await api.post('/juegos', payload);
 
     const relResults = await Promise.allSettled([
-      ...selectedGeneros.value.map(id => api.post(`/juegos/${juego.idJuego}/generos`, { idGenero: id })),
-      ...selectedPlataformas.value.map(id => api.post(`/juegos/${juego.idJuego}/plataformas`, { idPlataforma: id })),
+      ...selectedGeneros.value.map(id => api.post(`/juegos/generos/${juego.idJuego}`, { idGenero: id })),
+      ...selectedPlataformas.value.map(id => api.post(`/juegos/plataformas/${juego.idJuego}`, { idPlataforma: id })),
     ]);
     relResults.forEach(r => { if (r.status === 'rejected') warnings.push(r.reason.message); });
 
